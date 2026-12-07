@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Family Dish Spinner</title>
+<meta name="claude:search" content="A vegetarian family meal picker with a kid-friendly spinning wheel, a cuisine and ingredient matcher with carb pairings, and a filterable list of all dishes. Each dish shows heartburn-friendly flag, protein and ease.">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* plan: tiffin-box brights; three tabs, one column */
+:root{--bg:#f4f8f6;--card:#fff;--ink:#16302b;--soft:#55706a;--line:#d3e2dd;--accent:#0b7a68;--on:#fff;--hb:#d9f3dd;--hbink:#17602a;--no:#eef1f0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1b19;--card:#172724;--ink:#e8f3f0;--soft:#9db6b0;--line:#2b423d;--accent:#4fd1b9;--on:#062a24;--hb:#16402a;--hbink:#a9ecbb;--no:#223330}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1b19;--card:#172724;--ink:#e8f3f0;--soft:#9db6b0;--line:#2b423d;--accent:#4fd1b9;--on:#062a24;--hb:#16402a;--hbink:#a9ecbb;--no:#223330}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Nunito,system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px}h1,h2,h3{font-family:Fredoka,system-ui,sans-serif;margin:0;text-wrap:balance}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+h1{font-size:28px;margin-bottom:12px}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:16px}
+button,select{font:inherit;color:var(--ink);border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px;min-width:0}
+button{cursor:pointer;font-weight:800}
+nav button[aria-selected="true"],.go{background:var(--accent);color:var(--on);border-color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+label{display:flex;flex-direction:column;gap:2px;font-size:13px;font-weight:600;color:var(--soft);min-width:0}
+label.check{flex-direction:row;align-items:center;gap:8px;font-size:15px;color:var(--ink)}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
+.go{width:100%;font-family:Fredoka,system-ui,sans-serif;font-size:22px;padding:14px;margin:12px 0}
+.go:disabled{opacity:.55}
+.dish{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
+.dish h3{font-size:19px;margin-bottom:6px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;font-size:13px;font-weight:600}
+.tags span{background:var(--no);border-radius:99px;padding:3px 10px}
+.tags .hb{background:var(--hb);color:var(--hbink)}
+.carb{margin-top:8px;color:var(--soft);font-size:14px}
+.empty{color:var(--soft);text-align:center;padding:12px}
+</style>
+<h1>What shall we eat?</h1>
+<nav role="tablist">
+<button role="tab" data-tab="spin" aria-selected="true">Spin</button>
+<button role="tab" data-tab="match" aria-selected="false">Match</button>
+<button role="tab" data-tab="all" aria-selected="false">All dishes</button>
+</nav>
+
+<section id="spin">
+<style>
+.wheelbox{position:relative;width:min(100%,360px);margin:8px auto 0}
+.wheelbox canvas{width:100%;display:block}
+.pointer{position:absolute;top:-4px;left:50%;transform:translateX(-50%);border:16px solid transparent;border-top:28px solid var(--ink);border-bottom:0;z-index:1}
+</style>
+<div class="filters">
+<label>Cuisine<select id="sCuisine"></select></label>
+<label>Meal<select id="sMeal"></select></label>
+<label class="check"><input type="checkbox" id="sKid" checked>Kid friendly</label>
+<label class="check"><input type="checkbox" id="sHB">HB friendly only</label>
+</div>
+<div class="wheelbox"><div class="pointer"></div><canvas id="wheel" width="720" height="720" aria-label="Spinning wheel of dishes"></canvas></div>
+<button class="go" id="spinBtn">Spin the wheel</button>
+<div id="sResult" aria-live="polite"></div>
+</section>
+
+<section id="match" hidden>
+<div class="filters">
+<label>Cuisine<select id="mCuisine"></select></label>
+<label>Main ingredient<select id="mIng"></select></label>
+</div>
+<button class="go" id="matchBtn">Show another dish</button>
+<div id="mResult" aria-live="polite"></div>
+</section>
+
+<section id="all" hidden>
+<div class="filters">
+<label>Cuisine<select id="aCuisine"></select></label>
+<label>Main ingredient<select id="aIng"></select></label>
+<label>Carb pairing<select id="aCarb"></select></label>
+<label>Meal<select id="aMeal"></select></label>
+<label class="check"><input type="checkbox" id="aHB">HB friendly only</label>
+</div>
+<p class="empty" id="count"></p>
+<div id="list"></div>
+</section>
+<p class="empty">HB = heartburn friendly when cooked mild. Protein is an estimate per adult serving. Triggers differ from person to person.</p>
+</main>
+<script>
+// name|meal|cuisine|ease|kid|hb|protein|main ingredients|carb group|carb pairing
+const RAW=`Masala omelette with toast|B|In|E|1|0|20|Eggs,Onions,Tomatoes|T|Toast
+Cheesy scrambled eggs on toast|B|Am|E|1|1|24|Eggs,Cheese|T|Toast
+Egg bhurji with roti|B|In|E|1|0|22|Eggs,Onions,Tomatoes|R|Roti
+Veggie egg muffins|B|Am|E|1|1|18|Eggs,Cheese,Bell peppers,Spinach|T|Whole wheat toast
+French toast with Greek yogurt|B|Fr|E|1|1|22|Eggs,Milk,Greek yogurt|T|Bread (in the dish)
+Greek yogurt parfait|B|Am|E|1|1|22|Greek yogurt,Nuts,Fruit|G|Granola or oats
+Overnight protein oats|B|Am|E|1|1|22|Greek yogurt,Milk|G|Oats (in the dish)
+Paneer paratha with curd|B|In|H|1|0|20|Paneer,Curd|R|Paratha
+Paneer bhurji toast|B|In|E|1|0|22|Paneer,Onions,Bell peppers|T|Toast
+Moong dal chilla with paneer|B|In|M|1|1|22|Moong dal,Paneer|N|Chilla is enough
+Besan chilla with curd|B|In|E|1|1|17|Besan,Onions,Curd|N|Chilla is enough
+Pesarattu|B|In|M|1|1|15|Whole moong,Onions|D|Pesarattu dosa
+Adai|B|In|M|1|0|16|Toor dal,Chana dal,Urad dal|D|Adai (rice in batter)
+Idli sambar with extra dal|B|In|H|1|0|15|Toor dal,Carrots,Onions,Tomatoes|D|Idli
+Egg dosa|B|In|M|1|0|18|Eggs|D|Dosa
+Soya poha|B|In|M|1|0|18|Soya,Peanuts,Onions,Potatoes|P|Poha
+Soya upma|B|In|M|1|1|17|Soya,Carrots,Peas|P|Rava upma
+Sprouts poha|B|In|E|1|0|13|Moong sprouts,Peanuts,Onions|P|Poha
+Tofu scramble wrap|B|Am|E|1|1|22|Tofu,Bell peppers,Spinach|W|Tortilla
+Breakfast burrito|B|Mx|M|1|0|26|Eggs,Black beans,Cheese,Avocados|W|Tortilla
+Huevos rancheros|B|Mx|M|0|0|22|Eggs,Black beans,Tomatoes,Onions|W|Tortilla
+Shakshuka|B|ME|M|1|0|20|Eggs,Cheese,Tomatoes,Bell peppers,Onions|W|Pita
+Cottage cheese pancakes|B|Am|M|1|1|24|Cottage cheese,Eggs|G|Oat pancakes
+Ragi milk porridge with nuts|B|In|E|1|1|14|Milk,Nuts|G|Ragi
+Peanut butter banana smoothie|B|Am|E|1|1|24|Greek yogurt,Milk,Peanut butter,Bananas|N|No side needed
+Rajma chawal with curd|L|In|M|1|0|22|Kidney beans,Curd,Onions,Tomatoes|I|Rice
+Chole with roti and curd|L|In|M|1|0|23|Chickpeas,Curd,Onions,Tomatoes|R|Roti
+Dal tadka, rice and curd|L|In|M|1|0|19|Toor dal,Curd,Tomatoes|I|Rice
+Sambar rice with boiled eggs|L|In|M|1|0|23|Toor dal,Eggs,Carrots,Onions,Tomatoes|I|Rice
+Egg curry with rice|L|In|M|1|0|20|Eggs,Onions,Tomatoes|I|Rice
+Egg biryani with raita|L|In|H|1|0|22|Eggs,Curd,Onions|I|Biryani rice
+Paneer pulao with raita|L|In|M|1|0|24|Paneer,Curd,Peas,Carrots|I|Pulao rice
+Matar paneer with roti|L|In|M|1|0|26|Paneer,Peas,Onions,Tomatoes|R|Roti
+Palak chole with rice|L|In|M|1|0|19|Chickpeas,Spinach,Onions,Tomatoes|I|Rice
+Soya chunk pulao|L|In|M|1|0|24|Soya,Peas,Carrots,Onions|I|Pulao rice
+Lobia curry with roti|L|In|M|1|0|20|Black-eyed peas,Onions,Tomatoes|R|Roti
+Kala chana wrap|L|In|E|1|0|20|Black chickpeas,Curd,Cucumber,Onions|R|Roti wrap
+Paneer kathi roll|L|In|M|1|0|24|Paneer,Bell peppers,Onions|R|Roti or paratha roll
+Curd rice with sprouts|L|In|E|1|1|16|Curd,Moong sprouts,Cucumber,Carrots|I|Rice
+Bean and cheese quesadilla|L|Mx|E|1|1|24|Black beans,Cheese|W|Tortilla
+Burrito bowl|L|Mx|E|1|0|24|Black beans,Greek yogurt,Bell peppers,Tomatoes,Avocados,Corn|I|Rice
+Hummus falafel-style wrap (baked)|L|ME|H|1|0|19|Chickpeas|W|Pita
+Egg salad sandwich|L|Am|E|1|1|21|Eggs,Greek yogurt|T|Sandwich bread
+Chickpea salad sandwich|L|Am|E|1|1|18|Chickpeas,Greek yogurt,Cucumber|T|Sandwich bread
+High-protein mac and cheese|L|Am|M|1|0|28|Cottage cheese,Cheese,Milk|S|Macaroni
+Pasta e fagioli|L|It|M|1|0|18|White beans,Carrots,Tomatoes,Onions|S|Small pasta
+Tofu fried rice|L|Ch|M|1|0|24|Tofu,Eggs,Carrots,Peas,Cabbage|I|Rice
+Tofu peanut noodles|L|Th|M|1|0|25|Tofu,Peanut butter,Bell peppers,Carrots|O|Noodles
+Bibimbap|L|Ko|H|1|0|24|Tofu,Eggs,Spinach,Carrots,Mushrooms|I|Rice
+Greek salad pita with chickpeas|L|Gr|E|0|0|20|Chickpeas,Cheese,Cucumber,Tomatoes|W|Pita
+Moong dal khichdi with paneer|D|In|E|1|1|22|Moong dal,Paneer|I|Rice (in khichdi)
+Lauki chana dal with roti|D|In|M|0|1|18|Chana dal,Dudhi|R|Roti
+Palak moong dal with rice|D|In|E|1|1|16|Moong dal,Spinach|I|Rice
+Mild palak paneer with roti|D|In|M|1|1|24|Paneer,Spinach|R|Roti
+Methi paneer with phulka|D|In|M|0|1|23|Paneer,Kasuri methi|R|Phulka
+Paneer vegetable stew with appam|D|In|H|1|1|20|Paneer,Carrots,Potatoes,Green beans|D|Appam or rice
+Dal dhokli, no kokum|D|In|H|1|1|17|Toor dal|R|Wheat dhokli (in the dish)
+Moong dal soup with toast|D|In|E|1|1|17|Moong dal,Carrots|T|Toast
+Soya matar curry with rice|D|In|M|1|1|24|Soya,Peas|I|Rice
+Vegetable dalia with tofu|D|In|M|1|1|20|Tofu,Moong dal,Carrots,Peas|G|Dalia
+Tofu vegetable stir-fry with rice|D|Ch|E|1|1|22|Tofu,Carrots,Zucchini,Broccoli|I|Rice
+Steamed tofu with greens|D|Ch|E|0|1|20|Tofu,Spinach|I|Steamed rice
+Egg drop soup with tofu|D|Ch|E|1|1|19|Eggs,Tofu,Corn|I|Small bowl of rice
+Miso tofu noodle soup|D|Jp|E|1|1|20|Tofu,Mushrooms,Spinach|O|Noodles
+Oyakodon-style tofu egg bowl|D|Jp|M|1|1|24|Eggs,Tofu|I|Rice
+Soft tofu soup, no kimchi|D|Ko|M|0|1|20|Tofu,Eggs,Zucchini,Mushrooms|I|Rice
+Edamame soba bowl|D|Jp|E|1|1|24|Edamame,Eggs,Carrots,Cucumber|O|Soba noodles
+Vegetable frittata with toast|D|It|E|1|1|20|Eggs,Zucchini,Spinach,Potatoes|T|Toast
+Spinach ricotta pasta|D|It|E|1|1|22|Ricotta,Spinach|S|Pasta
+White bean vegetable soup|D|It|M|1|1|15|White beans,Carrots,Potatoes,Zucchini|T|Crusty bread
+Edamame pea risotto|D|It|H|1|1|20|Edamame,Peas,Cheese|I|Risotto rice
+Red lentil soup, no lemon|D|ME|E|1|1|18|Red lentils,Carrots|W|Pita
+Mujadara|D|ME|M|1|1|18|Lentils|I|Rice (in the dish)
+Spanakopita-style baked eggs|D|Gr|M|1|1|19|Eggs,Spinach,Cheese|T|Toast
+Baked tofu with mashed potatoes|D|Am|M|1|1|22|Tofu,Potatoes,Milk|M|Mashed potatoes
+Boiled eggs|S|Any|E|1|1|12|Eggs|N|No side needed
+Deviled eggs|S|Am|E|1|1|12|Eggs,Greek yogurt|N|No side needed
+Paneer tikka|S|In|M|1|0|18|Paneer,Curd,Bell peppers,Onions|N|No side needed
+Tandoori tofu bites|S|In|M|1|0|14|Tofu,Curd,Bell peppers|N|No side needed
+Roasted chana|S|In|E|1|1|9|Chickpeas|N|No side needed
+Sprouts chaat|S|In|E|0|0|10|Moong sprouts,Onions,Tomatoes,Cucumber|N|No side needed
+Chana chaat|S|In|E|1|0|10|Chickpeas,Onions,Tomatoes|N|No side needed
+Peanut chaat|S|In|E|1|0|10|Peanuts,Onions,Tomatoes,Cucumber|N|No side needed
+Steamed dhokla|S|In|M|1|0|9|Besan,Curd|N|No side needed
+Moong dal appe|S|In|M|1|1|10|Moong dal|N|No side needed
+Sundal|S|In|E|1|1|9|Chickpeas|N|No side needed
+Masala chaas with roasted chana|S|In|E|1|0|11|Curd,Chickpeas|N|No side needed
+Mango Greek yogurt lassi|S|In|E|1|1|15|Greek yogurt,Mango,Milk|N|No side needed
+Shrikhand cups|S|In|E|1|1|12|Greek yogurt|N|No side needed
+Frozen yogurt bark|S|Am|E|1|1|10|Greek yogurt,Fruit|N|No side needed
+Fruit with yogurt dip|S|Am|E|1|1|10|Greek yogurt,Fruit|N|No side needed
+Cottage cheese fruit bowl|S|Am|E|1|1|14|Cottage cheese,Fruit|N|No side needed
+String cheese and almonds|S|Am|E|1|1|11|Cheese,Nuts|N|No side needed
+Apple with peanut butter and milk|S|Am|E|1|1|15|Apples,Peanut butter,Milk|N|No side needed
+Chocolate milk|S|Am|E|1|0|10|Milk|N|No side needed
+Hummus with veggie sticks|S|ME|E|1|0|8|Chickpeas,Carrots,Cucumber,Bell peppers|N|No side needed
+Roasted edamame|S|Jp|E|1|1|14|Edamame|N|No side needed
+Mini bean nachos|S|Mx|E|1|0|12|Black beans,Cheese,Tomatoes,Avocados|W|Tortilla chips (baked)
+Pizza toast with paneer|S|It|E|1|0|15|Paneer,Cheese,Tomatoes,Bell peppers|T|Bread
+Egg custard|S|Fr|M|1|1|9|Eggs,Milk|N|No side needed
+Avocado egg toast|B|Am|E|1|0|16|Eggs,Avocados|T|Toast
+Methi thepla with curd|B|In|M|1|0|13|Besan,Kasuri methi,Curd|R|Thepla
+Avocado bean tacos|L|Mx|E|1|0|18|Black beans,Cheese,Avocados,Tomatoes,Onions|W|Tortilla
+Baingan bharta with dal and roti|L|In|M|0|0|18|Eggplant,Toor dal,Tomatoes,Onions|R|Roti
+Eggplant parmesan bake|L|It|M|1|0|22|Eggplant,Cheese,Cottage cheese,Tomatoes|T|Crusty bread
+Paneer stuffed bell peppers|L|In|M|1|0|22|Paneer,Bell peppers,Potatoes,Onions|R|Roti
+Dudhi tofu moong soup|D|In|E|0|1|16|Dudhi,Tofu,Moong dal|I|Soft rice
+Dudhi muthia with curd|S|In|M|1|1|10|Dudhi,Besan,Curd|N|No side needed`;
+const MEAL={B:"Breakfast",L:"Lunch",D:"Dinner",S:"Snack"},CUI={In:"Indian",Am:"American",Fr:"French",Mx:"Mexican",ME:"Middle Eastern",It:"Italian",Ch:"Chinese",Th:"Thai",Ko:"Korean",Gr:"Greek",Jp:"Japanese",Any:"Any"},EASE={E:"Easy",M:"Medium",H:"Hard"};
+const CARB={I:"Rice",R:"Roti or paratha",T:"Bread or toast",W:"Tortilla or pita",S:"Pasta",O:"Noodles",D:"Dosa, idli or appam",P:"Poha or upma",G:"Oats and other grains",M:"Potatoes",N:"No carb side"};
+const DISHES=RAW.split("\n").map(l=>{const [n,m,c,e,k,h,p,i,g,t]=l.split("|");return{n,meal:MEAL[m],cui:CUI[c],ease:EASE[e],kid:k==="1",hb:h==="1",p:+p,ing:i.split(","),group:CARB[g],carb:t}});
+const $=id=>document.getElementById(id);
+const uniq=a=>[...new Set(a)].sort();
+const fill=(el,all,items)=>{const old=el.value;el.innerHTML="";[["",all],...items.map(x=>[x,x])].forEach(([v,t])=>el.add(new Option(t,v)));el.value=items.includes(old)?old:""};
+const card=d=>`<article class="dish"><h3>${d.n}</h3><div class="tags"><span class="${d.hb?"hb":""}">${d.hb?"✓ HB friendly":"Not HB friendly"}</span><span>${d.p} g protein</span><span>${d.ease}</span><span>${d.cui}</span><span>${d.meal}</span></div><div class="carb">Carb pairing: <b>${d.carb}</b></div></article>`;
+const cuisines=uniq(DISHES.map(d=>d.cui).filter(c=>c!=="Any")),ings=uniq(DISHES.flatMap(d=>d.ing));
+["sCuisine","mCuisine","aCuisine"].forEach(id=>fill($(id),"All cuisines",cuisines));
+["sMeal","aMeal"].forEach(id=>fill($(id),"Any meal",Object.values(MEAL)));
+fill($("aIng"),"Any ingredient",ings);fill($("aCarb"),"Any carb",Object.values(CARB));
+const match=(d,f)=>(!f.cui||d.cui===f.cui)&&(!f.meal||d.meal===f.meal)&&(!f.ing||d.ing.includes(f.ing))&&(!f.carb||d.group===f.carb)&&(!f.kid||d.kid)&&(!f.hb||d.hb);
+const rand=n=>Math.floor(Math.random()*n);
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rand(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+
+// Spin
+const cv=$("wheel"),ctx=cv.getContext("2d"),COL=["#ff6b6b","#ffa94d","#ffd43b","#8ce99a","#66d9e8","#74c0fc","#b197fc","#f783ac"];
+let slots=[],angle=0,spinning=false;
+const pool=()=>DISHES.filter(d=>match(d,{cui:$("sCuisine").value,meal:$("sMeal").value,kid:$("sKid").checked,hb:$("sHB").checked}));
+function draw(){
+  const R=360,n=8,a=2*Math.PI/n;ctx.clearRect(0,0,720,720);ctx.save();ctx.translate(R,R);ctx.rotate(angle);
+  for(let i=0;i<n;i++){
+    ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,R-6,i*a,(i+1)*a);ctx.fillStyle=COL[i];ctx.fill();
+    if(!slots.length)continue;
+    ctx.save();ctx.rotate((i+.5)*a);ctx.fillStyle="#16302b";ctx.font="800 26px Nunito,sans-serif";ctx.textAlign="right";ctx.textBaseline="middle";
+    let t=slots[i%slots.length].n;if(ctx.measureText(t).width>250){while(ctx.measureText(t+"…").width>250)t=t.slice(0,-1);t=t.trim()+"…"}
+    ctx.fillText(t,R-28,0);ctx.restore();
+  }
+  ctx.beginPath();ctx.arc(0,0,44,0,7);ctx.fillStyle="#fff";ctx.fill();ctx.restore();
+}
+function reset(){const p=pool();slots=shuffle(p).slice(0,8);$("spinBtn").disabled=!p.length;$("sResult").innerHTML=p.length?"":'<p class="empty">No dishes match. Try another cuisine or meal, or untick a box.</p>';draw()}
+$("spinBtn").onclick=()=>{
+  if(spinning)return;const p=pool();if(!p.length)return;
+  spinning=true;const lock=["spinBtn","sCuisine","sMeal","sKid","sHB"];lock.forEach(i=>$(i).disabled=true);$("sResult").innerHTML="";
+  slots=shuffle(p).slice(0,8);
+  const win=rand(8),dish=slots[win%slots.length],a=Math.PI/4,full=2*Math.PI;
+  const target=-Math.PI/2-(win+.5)*a,start=angle;
+  const delta=((target-start)%full+full)%full+full*5;
+  const dur=matchMedia("(prefers-reduced-motion:reduce)").matches?1:4000;let t0;
+  const step=t=>{t0??=t;const k=Math.min((t-t0)/dur,1);angle=start+delta*(1-Math.pow(1-k,3));draw();
+    if(k<1)return requestAnimationFrame(step);
+    spinning=false;lock.forEach(i=>$(i).disabled=false);$("sResult").innerHTML=card(dish);$("sResult").scrollIntoView({behavior:"smooth",block:"nearest"})};
+  requestAnimationFrame(step);
+};
+["sCuisine","sMeal","sKid","sHB"].forEach(i=>$(i).onchange=reset);
+
+// Match
+let last=null;
+function pick(){
+  const p=DISHES.filter(d=>match(d,{cui:$("mCuisine").value,ing:$("mIng").value}));
+  const rest=p.filter(d=>d!==last);last=rest.length?rest[rand(rest.length)]:p[0];
+  $("matchBtn").disabled=p.length<2;$("matchBtn").textContent=p.length<2?"Only one dish matches":"Show another dish";
+  $("mResult").innerHTML=card(last)+`<p class="empty">${p.length} matching</p>`;
+}
+function mIngredients(){fill($("mIng"),"Any ingredient",uniq(DISHES.filter(d=>match(d,{cui:$("mCuisine").value})).flatMap(d=>d.ing)))}
+$("mCuisine").onchange=()=>{mIngredients();pick()};$("mIng").onchange=pick;$("matchBtn").onclick=pick;
+
+// All
+function list(){
+  const f={cui:$("aCuisine").value,ing:$("aIng").value,carb:$("aCarb").value,meal:$("aMeal").value,hb:$("aHB").checked};
+  const p=DISHES.filter(d=>match(d,f)),order=Object.values(MEAL);p.sort((a,b)=>order.indexOf(a.meal)-order.indexOf(b.meal)||a.n.localeCompare(b.n));
+  $("count").textContent=p.length?`${p.length} of ${DISHES.length} dishes`:"No dishes match. Set one of the filters back to Any.";
+  $("list").innerHTML=p.map(card).join("");
+}
+["aCuisine","aIng","aCarb","aMeal","aHB"].forEach(i=>$(i).onchange=list);
+
+// Tabs
+const tabs=[...document.querySelectorAll("[data-tab]")];
+function show(name){if(!tabs.some(b=>b.dataset.tab===name))name="spin";tabs.forEach(b=>{const on=b.dataset.tab===name;b.setAttribute("aria-selected",on);$(b.dataset.tab).hidden=!on})}
+tabs.forEach(b=>b.onclick=()=>{show(b.dataset.tab);try{history.replaceState(null,"","#"+b.dataset.tab)}catch(e){}});
+addEventListener("hashchange",()=>show(location.hash.slice(1)));
+mIngredients();pick();list();reset();show(location.hash.slice(1));
+document.fonts&&document.fonts.ready.then(draw);
+</script>
+</body>
+</html>
