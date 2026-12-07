@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>What's to eat?</title>
+<title>What's to Eat?</title>
+<meta name="claude:search" content="A vegetarian family meal picker with a kid-friendly spinning wheel, a cuisine and ingredient matcher with carb pairings, and a filterable list of all dishes. Each dish shows heartburn-friendly flag, protein and ease.">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 /* plan: tiffin-box brights; three tabs, one column */
@@ -37,9 +38,10 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
 .tags span{background:var(--no);border-radius:99px;padding:3px 10px}
 .tags .hb{background:var(--hb);color:var(--hbink)}
 .carb{margin-top:8px;color:var(--soft);font-size:14px}
+.tip{margin-top:8px;font-size:14px}.tip summary{cursor:pointer;font-weight:800;color:var(--accent)}.tip p{margin:4px 0 0}
 .empty{color:var(--soft);text-align:center;padding:12px}
 </style>
-<h1>What's to eat?</h1>
+<h1>What's to Eat?</h1>
 <nav role="tablist">
 <button role="tab" data-tab="spin" aria-selected="true">Spin</button>
 <button role="tab" data-tab="match" aria-selected="false">Match</button>
@@ -198,10 +200,15 @@ Dudhi muthia with curd|S|In|M|1|1|10|Dudhi,Besan,Curd|N|No side needed`;
 const MEAL={B:"Breakfast",L:"Lunch",D:"Dinner",S:"Snack"},CUI={In:"Indian",Am:"American",Fr:"French",Mx:"Mexican",ME:"Middle Eastern",It:"Italian",Ch:"Chinese",Th:"Thai",Ko:"Korean",Gr:"Greek",Jp:"Japanese",Any:"Any"},EASE={E:"Easy",M:"Medium",H:"Hard"};
 const CARB={I:"Rice",R:"Roti or paratha",T:"Bread or toast",W:"Tortilla or pita",S:"Pasta",O:"Noodles",D:"Dosa, idli or appam",P:"Poha or upma",G:"Oats and other grains",M:"Potatoes",N:"No carb side"};
 const DISHES=RAW.split("\n").map(l=>{const [n,m,c,e,k,h,p,i,g,t]=l.split("|");return{n,meal:MEAL[m],cui:CUI[c],ease:EASE[e],kid:k==="1",hb:h==="1",p:+p,ing:i.split(","),group:CARB[g],carb:t}});
+const TIPS={"Masala omelette with toast": "Skip green chili, tomato and onion. Use spinach or grated carrot and cook in a little oil.", "Egg bhurji with roti": "Skip chili and tomato. Use soft-cooked bell pepper or spinach, cumin and turmeric.", "Paneer paratha with curd": "No chili in the filling. Cook on a dry tawa with a few drops of ghee, one paratha, fresh curd.", "Paneer bhurji toast": "Skip onion and chili. Add grated carrot and coriander.", "Adai": "Leave red chili out of the batter and add grated carrot or dudhi. Use little oil.", "Idli sambar with extra dal": "Swap sambar for plain moong dal. Skip tamarind, tomato and spicy chutney.", "Egg dosa": "No chili or podi. Use little oil and fresh, not sour, batter.", "Soya poha": "Skip chili, lemon and onion. Go light on peanuts.", "Sprouts poha": "Steam the sprouts well. Skip chili, lemon and onion, and use fewer peanuts.", "Breakfast burrito": "Skip salsa, chili and hot sauce. Use a little avocado and cheese.", "Huevos rancheros": "Swap the tomato salsa for mashed beans and soft spinach, with no chili.", "Shakshuka": "Make a green version with spinach and zucchini in place of tomato and pepper.", "Rajma chawal with curd": "Make rajma without tomato or chili. Use cumin, ginger and coriander, with grated carrot for body.", "Chole with roti and curd": "Skip tomato, amchur and chili. Cook chickpeas very soft and keep oil low.", "Dal tadka, rice and curd": "Leave out tomato and chili. Temper with cumin and hing in a teaspoon of ghee.", "Sambar rice with boiled eggs": "Replace sambar with a mild dal and vegetables, no tamarind or sambar chili.", "Egg curry with rice": "Use a milk or light coconut milk gravy with cumin and coriander. No tomato or chili.", "Egg biryani with raita": "Make a mild egg pulao instead, with no fried onion or chili.", "Paneer pulao with raita": "No chili or whole hot spices. Use little ghee and plain raita.", "Matar paneer with roti": "Make a light pea and milk gravy. No tomato or chili.", "Palak chole with rice": "Let spinach make the gravy. Skip tomato and chili.", "Soya chunk pulao": "Skip chili and onion. Add extra peas and carrot.", "Lobia curry with roti": "Skip tomato and chili. Cook soft with cumin and a little grated dudhi.", "Kala chana wrap": "Skip raw onion, chaat masala and lemon. Cook the chana very soft.", "Paneer kathi roll": "No raw onion or spicy chutney. Spread plain curd and use a dry-cooked roti.", "Burrito bowl": "Skip salsa, lime and chili. Use a small portion of avocado.", "Hummus falafel-style wrap (baked)": "Skip lemon, raw garlic and hot sauce. Add cucumber.", "High-protein mac and cheese": "Use low-fat cottage cheese and milk, less cheese, no mustard or pepper.", "Pasta e fagioli": "Skip tomato. Make a white bean and carrot broth.", "Tofu fried rice": "Steam-fry with very little oil. Skip chili sauce and vinegar.", "Tofu peanut noodles": "Use a spoon of peanut butter thinned with water. No chili or lime.", "Bibimbap": "Skip gochujang and kimchi. Use a few drops of soy and sesame oil.", "Greek salad pita with chickpeas": "Skip tomato, raw onion and lemon dressing. Use cucumber and a little feta.", "Paneer tikka": "Marinate in fresh curd with cumin and turmeric only. Grill, skip onion and lemon.", "Tandoori tofu bites": "No chili powder or lemon. Use turmeric, cumin and a spoon of curd, then bake.", "Sprouts chaat": "Steam the sprouts. Use cucumber and coriander, no tomato, onion, lemon or chili.", "Chana chaat": "Use cucumber and carrot with roasted cumin. No tomato, onion, lemon or chaat masala.", "Peanut chaat": "Hard to make gentle because peanuts are fatty. Swap in boiled chickpeas with cucumber.", "Steamed dhokla": "Skip lemon, citric acid and green chili tempering.", "Masala chaas with roasted chana": "Make plain thin chaas from fresh curd with roasted cumin. No chili or mint.", "Chocolate milk": "Chocolate is a common trigger. Have plain or banana milk instead.", "Hummus with veggie sticks": "Blend without lemon or garlic. Use carrot and cucumber sticks.", "Mini bean nachos": "Use baked chips, mashed beans and a little cheese. Skip salsa and chili.", "Pizza toast with paneer": "Swap tomato sauce for a thin spread of spinach and ricotta.", "Avocado egg toast": "Use only a thin layer of avocado, with no lemon or chili flakes.", "Methi thepla with curd": "Skip chili and garlic. Cook with very little oil.", "Avocado bean tacos": "Skip tomato, raw onion, lime and chili. Use a little avocado with cucumber.", "Baingan bharta with dal and roti": "Skip tomato and chili. Mix the roasted eggplant with fresh curd and cumin.", "Eggplant parmesan bake": "Bake the eggplant unfried and layer with spinach and ricotta instead of tomato sauce.", "Paneer stuffed bell peppers": "Put the same filling in zucchini or potato shells. Skip onion and chili."};
+const tip=d=>{if(TIPS[d.n])return TIPS[d.n];
+  const x=[];if(d.ing.includes("Onions"))x.push("skip the onion");if(d.ing.includes("Bell peppers"))x.push("swap bell peppers for zucchini");
+  if(d.ing.includes("Cheese"))x.push("go light on cheese");if(d.ing.includes("Peanut butter"))x.push("use only a spoon of peanut butter");if(d.ing.includes("Nuts"))x.push("keep the nuts to a small handful");
+  const t=x.join(", ");return t?t[0].toUpperCase()+t.slice(1)+".":"Keep it mild: no chili, little oil and a modest portion."};
 const $=id=>document.getElementById(id);
 const uniq=a=>[...new Set(a)].sort();
 const fill=(el,all,items)=>{const old=el.value;el.innerHTML="";[["",all],...items.map(x=>[x,x])].forEach(([v,t])=>el.add(new Option(t,v)));el.value=items.includes(old)?old:""};
-const card=d=>`<article class="dish"><h3>${d.n}</h3><div class="tags"><span class="${d.hb?"hb":""}">${d.hb?"✓ HB friendly":"Not HB friendly"}</span><span>${d.p} g protein</span><span>${d.ease}</span><span>${d.cui}</span><span>${d.meal}</span></div><div class="carb">Carb pairing: <b>${d.carb}</b></div></article>`;
+const card=(d,open=true)=>`<article class="dish"><h3>${d.n}</h3><div class="tags"><span class="${d.hb?"hb":""}">${d.hb?"✓ HB friendly":"Not HB friendly"}</span><span>${d.p} g protein</span><span>${d.ease}</span><span>${d.cui}</span><span>${d.meal}</span></div><div class="carb">Carb pairing: <b>${d.carb}</b></div><details class="tip"${open?" open":""}><summary>${d.hb?"Keep it HB friendly":"Make it HB friendlier"}</summary><p>${tip(d)}</p></details></article>`;
 const cuisines=uniq(DISHES.map(d=>d.cui).filter(c=>c!=="Any")),ings=uniq(DISHES.flatMap(d=>d.ing));
 ["sCuisine","mCuisine","aCuisine"].forEach(id=>fill($(id),"All cuisines",cuisines));
 ["sMeal","aMeal"].forEach(id=>fill($(id),"Any meal",Object.values(MEAL)));
@@ -257,7 +264,7 @@ function list(){
   const f={cui:$("aCuisine").value,ing:$("aIng").value,carb:$("aCarb").value,meal:$("aMeal").value,hb:$("aHB").checked};
   const p=DISHES.filter(d=>match(d,f)),order=Object.values(MEAL);p.sort((a,b)=>order.indexOf(a.meal)-order.indexOf(b.meal)||a.n.localeCompare(b.n));
   $("count").textContent=p.length?`${p.length} of ${DISHES.length} dishes`:"No dishes match. Set one of the filters back to Any.";
-  $("list").innerHTML=p.map(card).join("");
+  $("list").innerHTML=p.map(d=>card(d,false)).join("");
 }
 ["aCuisine","aIng","aCarb","aMeal","aHB"].forEach(i=>$(i).onchange=list);
 
